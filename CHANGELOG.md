@@ -1,5 +1,16 @@
 # Histórico de alterações
 
+## [2.6.0](https://github.com/fabyo/NFEDanfe/compare/v2.5.0...v2.6.0) (2026-12-25)
+
+### Novidades
+
+- Fatura/duplicatas em blocos também no leiaute da NT 2026.010, um por parcela, com número, vencimento e valor juntos.
+
+### Correções
+
+- Nenhuma duplicata é omitida, nos dois leiautes: os blocos quebram de linha e, se necessário, continuam na página seguinte. O leiaute anterior só imprimia as que cabiam na primeira linha; o novo parava em 20.
+- Sem duplicatas no XML, o leiaute anterior passa a mostrar o número e o valor da fatura.
+
 ## [2.5.0](https://github.com/fabyo/NFEDanfe/compare/v2.4.1...v2.5.0) (2026-12-25)
 
 ### Novidades

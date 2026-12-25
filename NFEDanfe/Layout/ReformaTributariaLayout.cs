@@ -16,8 +16,6 @@ internal sealed class ReformaTributariaLayout
     private const double CanhotoStripW = 74.0;
     private const double FooterBlockH = 82.0;
     private const double ItemsTitleH = 10.0;
-    private const int DuplicatasPorLinha = 4;
-    private const int MaximoLinhasDuplicatas = 5;
 
     private static readonly string? s_versaoBiblioteca =
         typeof(ReformaTributariaLayout).Assembly.GetName().Version?.ToString(3);
@@ -66,7 +64,9 @@ internal sealed class ReformaTributariaLayout
     internal void Render()
     {
         IReadOnlyList<Secao> identificacao = [new Secao(null, LinhasIdentificacao())];
-        IReadOnlyList<Secao> secoes = MontarSecoes();
+        IReadOnlyList<Secao> participantes = SecoesParticipantes();
+        IReadOnlyList<Secao> totais = SecoesTotais();
+        var fatura = new InvoiceBlock(_model, _width, _titleH, _gap, compacto: _landscape);
         var canhoto = new CanhotoBlock(_model);
 
         double canhotoH = _landscape ? 0 : CanhotoBlock.PortraitHeight;
@@ -74,11 +74,15 @@ internal sealed class ReformaTributariaLayout
         double itensTopo = _gap + ItemsTitleH + ReformaTributariaItemGrid.HeaderHeight;
         double rodapeH = _gap + FooterBlockH;
         double disponivelContinuacao = _engine.UsableHeight - cabecalhoH - itensTopo - rodapeH;
-        double disponivelPagina1 = disponivelContinuacao - canhotoH - Altura(secoes);
+        double disponivelPagina1 = disponivelContinuacao - canhotoH - Altura(participantes) - Altura(totais);
+        fatura.Paginar(disponivelPagina1, disponivelContinuacao);
 
         var grid = new ReformaTributariaItemGrid(_model.Produtos ?? [], _width, _styles);
         DanfePagePlan plano = DanfePaginator.Calculate(
-            grid.MeasureRows(), Math.Max(0, disponivelPagina1), disponivelContinuacao);
+            grid.MeasureRows(),
+            pagina => Math.Max(0, (pagina == 0 ? disponivelPagina1 : disponivelContinuacao) - fatura.Altura(pagina)),
+            disponivelContinuacao,
+            fatura.Paginas);
 
         for (int pagina = 0; pagina < plano.TotalPages; pagina++)
         {
@@ -101,7 +105,14 @@ internal sealed class ReformaTributariaLayout
 
             if (pagina == 0)
             {
-                y = Desenhar(gfx, secoes, y);
+                y = Desenhar(gfx, participantes, y);
+            }
+
+            y += fatura.Draw(gfx, _styles, _x, y, pagina);
+
+            if (pagina == 0)
+            {
+                y = Desenhar(gfx, totais, y);
             }
 
             y += _gap;
@@ -155,7 +166,7 @@ internal sealed class ReformaTributariaLayout
         _ => crt ?? string.Empty
     };
 
-    private List<Secao> MontarSecoes()
+    private List<Secao> SecoesParticipantes()
     {
         var secoes = new List<Secao> { SecaoDestinatario() };
 
@@ -169,14 +180,12 @@ internal sealed class ReformaTributariaLayout
             secoes.Add(SecaoLocal("INFORMAÇÕES DO LOCAL DE ENTREGA", entrega));
         }
 
-        if (SecaoFatura() is { } fatura)
-        {
-            secoes.Add(fatura);
-        }
+        return secoes;
+    }
 
-        secoes.Add(SecaoTotais());
-        secoes.Add(SecaoIcmsIpi());
-        secoes.Add(SecaoReforma());
+    private List<Secao> SecoesTotais()
+    {
+        var secoes = new List<Secao> { SecaoTotais(), SecaoIcmsIpi(), SecaoReforma() };
 
         if (_model.Impostos?.Issqn is { } issqn)
         {
@@ -269,57 +278,6 @@ internal sealed class ReformaTributariaLayout
                     new("FONE / FAX", telefone, 3)
                 ]
             ]);
-    }
-
-    private Secao? SecaoFatura()
-    {
-        if (_model.Cobranca is not { } cobranca)
-        {
-            return null;
-        }
-
-        var parcelas = cobranca.Duplicatas
-            .Select(d => (d.Numero, Vencimento: d.Vencimento == DateTime.MinValue ? "" : $"{d.Vencimento:dd/MM/yyyy}", Valor: DocumentFormatter.Money(d.Valor)))
-            .ToList();
-
-        if (parcelas.Count == 0 && (cobranca.ValorLiquido ?? cobranca.ValorOriginal) is { } valorFatura)
-        {
-            parcelas.Add((cobranca.NumeroFatura ?? "", "", DocumentFormatter.Money(valorFatura)));
-        }
-
-        if (parcelas.Count == 0)
-        {
-            return null;
-        }
-
-        const int capacidade = DuplicatasPorLinha * MaximoLinhasDuplicatas;
-        if (parcelas.Count > capacidade)
-        {
-            // Nunca omite parcelas em silêncio: a última célula informa quantas ficaram de fora.
-            int restantes = parcelas.Count - capacidade + 1;
-            parcelas = [.. parcelas.Take(capacidade - 1), ($"+ {restantes}", "ver XML", "")];
-        }
-
-        var linhas = new List<Campo[]>();
-        foreach (var grupo in parcelas.Chunk(DuplicatasPorLinha))
-        {
-            var campos = grupo.SelectMany(p => new Campo[]
-            {
-                new("FATURA/DUPLICATA", p.Numero, 1.4),
-                new("VENCIMENTO", p.Vencimento, 1),
-                new("VALOR", p.Valor, 1)
-            }).ToList();
-
-            int vazias = DuplicatasPorLinha - grupo.Length;
-            if (vazias > 0)
-            {
-                campos.Add(new Campo("", "", vazias * 3.4));
-            }
-
-            linhas.Add([.. campos]);
-        }
-
-        return new Secao("FATURA / DUPLICATAS", linhas);
     }
 
     private Secao SecaoTotais()
