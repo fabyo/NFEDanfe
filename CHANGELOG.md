@@ -1,5 +1,16 @@
 # Histórico de alterações
 
+## [2.5.0](https://github.com/fabyo/NFEDanfe/compare/v2.4.1...v2.5.0) (2026-12-25)
+
+### Novidades
+
+- Quadro com as informações do local de retirada (grupo `retirada`), nos dois leiautes. Na API, `DanfeModel.LocalRetirada`.
+
+### Correções
+
+- O local de entrega passa a mostrar CEP e telefone e, no leiaute anterior, também o bairro.
+- Nome, inscrição estadual e telefone do local de entrega são lidos do grupo `entrega`. Antes eram impressos os do destinatário, mesmo com outro CNPJ. Quando o grupo não informa esses dados, eles só são completados se o CNPJ/CPF for o mesmo.
+
 ## [2.4.1](https://github.com/fabyo/NFEDanfe/compare/v2.4.0...v2.4.1) (2026-12-25)
 
 ### Correções
