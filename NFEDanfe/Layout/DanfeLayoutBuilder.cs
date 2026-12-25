@@ -77,7 +77,6 @@ public sealed class DanfeLayoutBuilder
         var canhoto = new CanhotoBlock(model);
         var emitente = new EmitentBlock(model, options.LogoPath, options.LogoBytes, options.UseDefaultLogo, 1, 1);
         var recipientBlock = new RecipientBlock(model);
-        var invoiceBlock = new InvoiceBlock(model);
         var transportBlock = new TransportBlock(model);
         var taxBlock = new TaxBlock(model);
         var additionalBlock = new AdditionalDataBlock(model);
@@ -101,7 +100,6 @@ public sealed class DanfeLayoutBuilder
             .. model.LocalEntrega is { } entrega ? [("INFORMAÇÕES DO LOCAL DE ENTREGA", entrega)] : Array.Empty<(string, LocalEntrega)>()
         ];
         double locaisH = locais.Length * (6.0 + 12.0 + localFieldH * 3.0);
-        double faturaH = invoiceBlock.ShouldRender ? 12.0 + 28.0 : 0;
         double impostosH = 12.0 + (isLandscape ? 18.0 : fieldH) * 2.0;
         double transporteH = 12.0 + (isLandscape ? 18.0 : fieldH) * 3.0;
 
@@ -117,11 +115,14 @@ public sealed class DanfeLayoutBuilder
         double descColumnWidth = outerContentW - totalConstantWidth;
 
         // Cálculo das Zonas Fixas (Page 1 vs Continuação) - usando espaçamento padrão de 6.0 pt acima dos itens
-        double fixedUpperPage1 = canhotoH + emitenteH + row3H + row4H + 6.0 + destinatarioH + locaisH + (invoiceBlock.ShouldRender ? 6.0 + faturaH : 0) + 6.0 + impostosH + 6.0 + transporteH + 6.0 + titleBarH;
+        double fixedUpperPage1 = canhotoH + emitenteH + row3H + row4H + 6.0 + destinatarioH + locaisH + 6.0 + impostosH + 6.0 + transporteH + 6.0 + titleBarH;
         double fixedUpperContinuation = emitenteH + row3H + row4H + 6.0 + titleBarH;
 
         double availableHeightPage1 = engine.UsableHeight - fixedUpperPage1 - footerH - 11.0;
         double availableHeightContinuation = engine.UsableHeight - fixedUpperContinuation - footerH - 11.0;
+
+        var invoiceBlock = new InvoiceBlock(model, outerContentW, titleH: 12.0, gap: 6.0);
+        invoiceBlock.Paginar(availableHeightPage1, availableHeightContinuation);
 
         // Mapeamento dos produtos para a grade (15 colunas)
         var items = (model.Produtos ?? Array.Empty<ProdutoModel>()).Select(p => new DanfeItemRow(
@@ -166,7 +167,11 @@ public sealed class DanfeLayoutBuilder
             }
         }
 
-        var plan = DanfePaginator.Calculate(rowHeights, availableHeightPage1, availableHeightContinuation);
+        var plan = DanfePaginator.Calculate(
+            rowHeights,
+            page => (page == 0 ? availableHeightPage1 : availableHeightContinuation) - invoiceBlock.Altura(page),
+            availableHeightContinuation,
+            invoiceBlock.Paginas);
 
         var itemGrid = new DanfeItemGrid();
 
@@ -232,11 +237,7 @@ public sealed class DanfeLayoutBuilder
                 }
 
                 // 7. Cobrança / Fatura
-                if (invoiceBlock.ShouldRender)
-                {
-                    currentY += 6.0;
-                    currentY += invoiceBlock.Draw(gfx, engine.Styles, contentX, currentY, contentW);
-                }
+                currentY += invoiceBlock.Draw(gfx, engine.Styles, contentX, currentY, p);
 
                 // 8. Cálculo de Impostos
                 currentY += 6.0;
@@ -272,6 +273,9 @@ public sealed class DanfeLayoutBuilder
                 new DanfeField("CNPJ", DocumentFormatter.CnpjCpf(model.Emitente.Cnpj), 33.34)
                     .Draw(gfx, engine.Styles, contentX + contentW * 0.6667, currentY, contentW * 0.3334, row4H, valueFontOverride: valueFontOverride);
                 currentY += row4H;
+
+                // 4. Duplicatas que não couberam nas páginas anteriores
+                currentY += invoiceBlock.Draw(gfx, engine.Styles, contentX, currentY, p);
             }
 
             // --- TÍTULO DOS ITENS ---

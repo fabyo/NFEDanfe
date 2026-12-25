@@ -121,20 +121,29 @@ public sealed class ReformaTributariaLayoutTests
         Assert.All(Enumerable.Range(1, 70), i => Assert.Contains($"ITEM-{i:000}]", texto));
     }
 
-    [Fact]
-    public void Installments_beyond_capacity_are_reported()
+    [Theory]
+    [InlineData(1, DanfeLayout.ReformaTributaria, 7)]
+    [InlineData(2, DanfeLayout.ReformaTributaria, 7)]
+    [InlineData(1, DanfeLayout.Anterior, 7)]
+    [InlineData(2, DanfeLayout.Anterior, 7)]
+    [InlineData(1, DanfeLayout.ReformaTributaria, 120)]
+    [InlineData(2, DanfeLayout.ReformaTributaria, 120)]
+    [InlineData(1, DanfeLayout.Anterior, 120)]
+    [InlineData(2, DanfeLayout.Anterior, 120)]
+    public void All_installments_and_items_are_printed(int orientacao, DanfeLayout layout, int quantidade)
     {
         DanfeModel model = DanfeGenerator.LoadFromXml(s_sample);
-        var duplicatas = Enumerable.Range(1, 25)
-            .Select(i => new DuplicataModel($"D{i:000}", new DateTime(2027, 3, 1), 10m)).ToList();
+        var duplicatas = Enumerable.Range(1, quantidade)
+            .Select(i => new DuplicataModel($"D{i:000}", new DateTime(2027, 3, 1).AddDays(i), 1000m + i)).ToList();
         model = model with { Cobranca = new CobrancaModel(null, null, null, null, duplicatas) };
 
-        string texto = Gerar(model, new DanfeOptions { TipoImpressaoOverride = 2 });
+        string texto = Gerar(model, new DanfeOptions { TipoImpressaoOverride = orientacao, Layout = layout });
 
-        Assert.Contains("D019", texto);
-        Assert.DoesNotContain("D020", texto);
-        Assert.Contains("+6", texto);
-        Assert.Contains("verXML", texto);
+        Assert.All(duplicatas, d =>
+        {
+            Assert.Contains($"DUP:{d.Numero}VENC:{d.Vencimento:dd/MM/yyyy}VALOR:R$1.{d.Valor - 1000:000},00", texto);
+        });
+        Assert.All(model.Produtos!, p => Assert.Contains(p.Codigo, texto));
     }
 
     [Fact]
