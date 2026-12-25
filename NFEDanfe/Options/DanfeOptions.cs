@@ -10,6 +10,9 @@ public sealed record DanfeOptions
     /// <summary>Configuração padrão do DANFE.</summary>
     public static DanfeOptions Default { get; } = new();
 
+    /// <summary>Modelo de impressão. O padrão é o leiaute da Reforma Tributária (NT 2026.010).</summary>
+    public DanfeLayout Layout { get; set; } = DanfeLayout.ReformaTributaria;
+
     /// <summary>Ambiente de emissão.</summary>
     public DanfeAmbiente Ambiente { get; set; } = DanfeAmbiente.Producao;
 

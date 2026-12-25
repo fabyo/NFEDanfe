@@ -10,4 +10,8 @@ public record Emitente(
     Endereco Endereco,
     string? Telefone,
     byte[]? LogoBytes
-);
+)
+{
+    /// <summary>Código do Regime Tributário (CRT).</summary>
+    public string? CodigoRegimeTributario { get; init; }
+}

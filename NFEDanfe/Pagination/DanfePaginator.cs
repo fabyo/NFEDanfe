@@ -54,6 +54,14 @@ public static class DanfePaginator
                 count++;
             }
 
+            // Se nenhum item couber na primeira página, a grade começa na página de continuação.
+            if (count == 0 && pageIndex == 0 && rowHeights[currentIndex] <= availableHeightContinuationPt)
+            {
+                slices.Add(new DanfeItemPageSlice { AvailableHeight = availableHeight });
+                pageIndex++;
+                continue;
+            }
+
             // Garante progresso caso uma única linha seja mais alta que o espaço disponível da página
             if (count == 0)
             {

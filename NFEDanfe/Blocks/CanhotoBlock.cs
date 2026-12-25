@@ -12,6 +12,9 @@ internal sealed class CanhotoBlock
 {
     private static double Mm(double mm) => mm * 2.834645;
 
+    /// <summary>Altura do canhoto em retrato, incluindo o separador.</summary>
+    internal const double PortraitHeight = 74.0;
+
     private readonly DanfeModel _model;
 
     internal CanhotoBlock(DanfeModel model)
@@ -31,11 +34,16 @@ internal sealed class CanhotoBlock
     }
 
     /// <summary>Desenha o canhoto no modo retrato. Retorna a altura total consumida.</summary>
-    internal double Draw(XGraphics gfx, DanfeStyleCatalog styles, double x, double y, double width)
+    internal double Draw(XGraphics gfx, DanfeStyleCatalog styles, double x, double y, double width, bool separatorAbove = false)
     {
         double topTextHeight = 44.0;
         double fieldsHeight = 24.0;
         double height = topTextHeight + fieldsHeight; // 68.0 pt
+        double separatorY = separatorAbove ? y + 3 : y + height + 3;
+        if (separatorAbove)
+        {
+            y += 6;
+        }
 
         // Left box (9.5/12 of width) and Right box (2.5/12 of width)
         double leftWidth = width * 9.5 / 12.0;
@@ -106,8 +114,7 @@ internal sealed class CanhotoBlock
             new XRect(rightX, y + blockH * 2 - 2, rightWidth, blockH), centerFormat);
 
 
-        // Separador pontilhado abaixo do canhoto
-        double separatorY = y + height + 3;
+        // Separador pontilhado entre o canhoto e o restante do documento
         var dashPen = new XPen(XColors.Black, 0.75) { DashPattern = new[] { 4.0, 4.0 } };
         gfx.DrawLine(dashPen, x, separatorY, x + width, separatorY);
 
@@ -192,5 +199,15 @@ internal sealed class CanhotoBlock
 
         gfx.Restore(state);
         return stripWidth;
+    }
+
+    /// <summary>Desenha o canhoto rotacionado à direita do documento, como no modelo paisagem da NT 2026.010.</summary>
+    internal void DrawLandscapeRight(XGraphics gfx, DanfeStyleCatalog styles, double x, double y, double usableHeight)
+    {
+        var state = gfx.Save();
+        gfx.TranslateTransform(x, y + usableHeight);
+        gfx.RotateTransform(-90);
+        Draw(gfx, styles, 0, 0, usableHeight, separatorAbove: true);
+        gfx.Restore(state);
     }
 }

@@ -478,8 +478,10 @@ public sealed class ParserAndSnapshotTests
         }
     }
 
-    [Fact]
-    public void AllGeneratedPdfs_are_exactly_one_page()
+    [Theory]
+    [InlineData(DanfeLayout.ReformaTributaria)]
+    [InlineData(DanfeLayout.Anterior)]
+    public void AllGeneratedPdfs_have_expected_page_count(DanfeLayout layout)
     {
         var xmlFiles = FindAllSampleXmls();
         Assert.NotEmpty(xmlFiles);
@@ -491,6 +493,9 @@ public sealed class ParserAndSnapshotTests
         List<string> diagnosticInfo = new();
         foreach (var xmlPath in xmlFiles)
         {
+            // O modelo da NT 2026.010 usa quatro linhas por item; a nota com 10 itens ocupa duas páginas.
+            int expectedPages = layout == DanfeLayout.ReformaTributaria
+                && Path.GetFileName(xmlPath) == "exemplo-infAdFisco-infCpl-grandes.xml" ? 2 : 1;
             var optionsList = new[]
             {
                 new { Name = "Portrait_NoLogo", Orientation = 1, HasLogo = false },
@@ -508,6 +513,7 @@ public sealed class ParserAndSnapshotTests
                     {
                         DanfeGenerator.GenerateFromXml(xmlPath, output, new DanfeOptions
                         {
+                            Layout = layout,
                             ValidateBeforeGenerate = true,
                             TipoImpressaoOverride = opt.Orientation,
                             LogoBytes = opt.HasLogo ? logoBytes : null,
@@ -517,9 +523,9 @@ public sealed class ParserAndSnapshotTests
 
                     int pageCount = GetPdfPageCount(pdfPath);
                     diagnosticInfo.Add($"{Path.GetFileName(xmlPath)} ({opt.Name}): {pageCount} pages");
-                    if (pageCount != 1)
+                    if (pageCount != expectedPages)
                     {
-                        errors.Add($"{Path.GetFileName(xmlPath)} ({opt.Name}): expected 1 page, but got {pageCount} pages");
+                        errors.Add($"{Path.GetFileName(xmlPath)} ({opt.Name}): expected {expectedPages} page(s), but got {pageCount} pages");
                     }
                 }
                 catch (Exception ex)
