@@ -5,6 +5,7 @@ using PdfSharp.Drawing;
 using NFEDanfe.Domain.Models;
 using NFEDanfe.Domain.Formatting;
 using NFEDanfe.Barcode;
+using NFEDanfe.Builder;
 
 namespace NFEDanfe.Blocks;
 
@@ -36,10 +37,13 @@ internal sealed class EmitentBlock
         _totalPages = totalPages;
     }
 
+    /// <summary>Altura do bloco em pontos; compactada no modo paisagem.</summary>
+    internal static double HeightFor(bool isLandscape) => isLandscape ? 50.0 : 90.0;
+
     /// <summary>Desenha as três caixas lado a lado. Retorna a altura consumida (40mm).</summary>
     internal double Draw(XGraphics gfx, DanfeStyleCatalog styles, double x, double y, double width, bool isLandscape = false)
     {
-        double height = isLandscape ? 50.0 : 90.0; // Altura compactada em paisagem (reduzida mais 1 linha, total 50pt)
+        double height = HeightFor(isLandscape);
 
         double colEmitenteW = width * 5.0 / 12.0;
         double colDanfeW = width * 2.0 / 12.0;
@@ -88,7 +92,7 @@ internal sealed class EmitentBlock
             !_model.Emitente.NomeFantasia.Equals(_model.Emitente.RazaoSocial, StringComparison.OrdinalIgnoreCase))
         {
             var fantFont = new XFont(DanfeFontResolver.FamilyName, isLandscape ? 6.0 : 8.0, XFontStyleEx.Italic);
-            gfx.DrawString(_model.Emitente.NomeFantasia.ToUpper(), fantFont, styles.TextBrush,
+            gfx.DrawString(DanfeField.TruncateText(gfx, _model.Emitente.NomeFantasia.ToUpper(), fantFont, emitenteContentW), fantFont, styles.TextBrush,
                 new XRect(emitenteContentX, emitY, emitenteContentW, isLandscape ? 7.0 : 10.0), formatEmit);
             emitY += isLandscape ? 7.0 : 10.0;
         }

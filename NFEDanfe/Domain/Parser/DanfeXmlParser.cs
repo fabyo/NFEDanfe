@@ -79,7 +79,12 @@ public static class DanfeXmlParser
         {
             destinatario = destinatario with { RazaoSocial = "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL" };
         }
-        ImpostosModel impostos = ParseImpostos(total);
+        ImpostosModel impostos = ParseImpostos(total) with
+        {
+            ReformaTributaria = ReformaTributariaParser.ParseTotais(total.Parent!),
+            Issqn = ParseIssqn(total.Parent!, emit),
+            ValorNotaComTributos = total.Parent.NullableDecimal(NfeNamespace, "vNFTot")
+        };
         CobrancaModel? cobranca = ParseCobranca(infNFe.Element(NfeNamespace + "cobr"));
         TransportadorModel? transportador = ParseTransportador(infNFe.Element(NfeNamespace + "transp"));
         IReadOnlyList<ProdutoModel> produtos = ParseProdutos(infNFe);
@@ -199,12 +204,15 @@ public static class DanfeXmlParser
         return new Emitente(
             RazaoSocial: emit.Text(NfeNamespace, "xNome"),
             NomeFantasia: emit.Text(NfeNamespace, "xFant"),
-            Cnpj: emit.Text(NfeNamespace, "CNPJ"),
+            Cnpj: emit.Text(NfeNamespace, "CNPJ", emit.Text(NfeNamespace, "CPF")),
             InscricaoEstadual: emit.Text(NfeNamespace, "IE"),
             InscricaoEstadualSt: emit.Element(NfeNamespace + "IEST")?.Value,
             Endereco: ParseEndereco(endereco),
             Telefone: endereco.Element(NfeNamespace + "fone")?.Value,
-            LogoBytes: null);
+            LogoBytes: null)
+        {
+            CodigoRegimeTributario = emit.Element(NfeNamespace + "CRT")?.Value.Trim()
+        };
     }
 
     private static Destinatario ParseDestinatario(XElement dest)
@@ -249,7 +257,27 @@ public static class DanfeXmlParser
             ValorIcmsUfRemet: total.Decimal(NfeNamespace, "vICMSUFRemet"),
             ValorPis: vPIS,
             ValorCofins: vCOFINS,
-            ValorNota: total.Decimal(NfeNamespace, "vNF"));
+            ValorNota: total.Decimal(NfeNamespace, "vNF"))
+        {
+            ValorFcpSt = total.NullableDecimal(NfeNamespace, "vFCPST"),
+            ValorFcpUfDest = total.NullableDecimal(NfeNamespace, "vFCPUFDest"),
+            BaseIcmsMonofasico = total.NullableDecimal(NfeNamespace, "qBCMono"),
+            ValorIcmsMonofasico = total.NullableDecimal(NfeNamespace, "vICMSMono"),
+            BaseIcmsMonofasicoRetencao = total.NullableDecimal(NfeNamespace, "qBCMonoReten"),
+            ValorIcmsMonofasicoRetencao = total.NullableDecimal(NfeNamespace, "vICMSMonoReten")
+        };
+    }
+
+    private static IssqnModel? ParseIssqn(XElement total, XElement emit)
+    {
+        XElement? issqn = total.Element(NfeNamespace + "ISSQNtot");
+        return issqn == null
+            ? null
+            : new IssqnModel(
+                InscricaoMunicipal: emit.Text(NfeNamespace, "IM"),
+                ValorServicos: issqn.Decimal(NfeNamespace, "vServ"),
+                BaseCalculo: issqn.Decimal(NfeNamespace, "vBC"),
+                ValorIssqn: issqn.Decimal(NfeNamespace, "vISS"));
     }
 
     private static CobrancaModel? ParseCobranca(XElement? cobr)
@@ -320,7 +348,7 @@ public static class DanfeXmlParser
             (string cstCsosn, decimal baseIcms, decimal valorIcms, decimal aliqIcms) = ParseIcms(det.Element(NfeNamespace + "imposto"));
             (decimal valorIpi, decimal aliqIpi) = ParseIpi(det.Element(NfeNamespace + "imposto"));
 
-            produtos.Add(new ProdutoModel(
+            produtos.Add(ReformaTributariaParser.CompletarItem(det, new ProdutoModel(
                 Codigo: prod.Text(NfeNamespace, "cProd"),
                 Descricao: prod.Text(NfeNamespace, "xProd"),
                 Ncm: prod.Text(NfeNamespace, "NCM"),
@@ -335,7 +363,7 @@ public static class DanfeXmlParser
                 ValorIcms: valorIcms,
                 ValorIpi: valorIpi,
                 AliquotaIcms: aliqIcms,
-                AliquotaIpi: aliqIpi));
+                AliquotaIpi: aliqIpi)));
         }
 
         return produtos;

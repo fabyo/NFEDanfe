@@ -47,6 +47,7 @@ internal static class Program
             var danfeOpts = new DanfeOptions
             {
                 LogoPath = options.LogoPath,
+                Layout = options.LayoutAnterior ? DanfeLayout.Anterior : DanfeLayout.ReformaTributaria,
                 TipoImpressaoOverride = options.Landscape ? 2 : null,
                 CanceledOverride = options.Cancelado ? true : null,
                 EmitFooter = true,
@@ -102,6 +103,7 @@ internal static class Program
         Console.WriteLine("Opções:");
         Console.WriteLine("  --logo-path <caminho>   Caminho do logotipo (usa o padrão se for inválido).");
         Console.WriteLine("  --landscape, -p         Gera o PDF no modo Paisagem.");
+        Console.WriteLine("  --layout-anterior       Usa o modelo de DANFE anterior à Reforma Tributária.");
         Console.WriteLine("  --cancelado, -c         Gera com marca d'água de cancelado.");
         Console.WriteLine("  --output, -o <pasta>    Diretório de saída para os PDFs gerados (padrão: ./out).");
         Console.WriteLine("  --font-reg <caminho>    Caminho para o arquivo .ttf de fonte regular.");
@@ -118,6 +120,7 @@ internal static class Program
         public string? LogoPath { get; set; }
         public bool Landscape { get; set; }
         public bool Cancelado { get; set; }
+        public bool LayoutAnterior { get; set; }
         public string? FontRegPath { get; set; }
         public string? FontBoldPath { get; set; }
 
@@ -137,6 +140,10 @@ internal static class Program
                 else if (arg is "--landscape" or "-p")
                 {
                     options.Landscape = true;
+                }
+                else if (arg == "--layout-anterior")
+                {
+                    options.LayoutAnterior = true;
                 }
                 else if (arg is "--cancelado" or "-c")
                 {

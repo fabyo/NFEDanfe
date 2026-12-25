@@ -1,0 +1,155 @@
+using NFEDanfe.Domain.Models;
+using NFEDanfe.Options;
+using NFEDanfe.Pagination;
+using UglyToad.PdfPig;
+using Xunit;
+
+namespace NFEDanfe.Tests;
+
+public sealed class ReformaTributariaLayoutTests
+{
+    private static readonly string s_sample =
+        Path.Combine(AppContext.BaseDirectory, "samples", "nota-reforma-tributaria.xml");
+
+    [Fact]
+    public void Parser_reads_reform_totals_and_emitter_regime()
+    {
+        DanfeModel model = DanfeGenerator.LoadFromXml(s_sample);
+
+        Assert.Equal("3", model.Emitente.CodigoRegimeTributario);
+        Assert.Equal(4464.50m, model.Impostos!.ValorNotaComTributos);
+        Assert.Equal(
+            new TotaisReformaTributariaModel(34.80m, 0.20m, 0.20m, 35.00m, 3.50m, 29.50m, 0.30m, 1.80m),
+            model.Impostos.ReformaTributaria);
+    }
+
+    [Fact]
+    public void Reduced_rate_uses_effective_rate_and_selective_tax_keeps_both_rates()
+    {
+        ProdutoModel item = DanfeGenerator.LoadFromXml(s_sample).Produtos![0];
+
+        Assert.Equal("200038", item.ClassificacaoTributaria);
+        Assert.Equal(new TributoItemModel(1000m, 0.02m, 0.20m), item.IbsUf);
+        Assert.Equal(new TributoItemModel(1000m, 0.02m, 0.20m), item.IbsMunicipio);
+        Assert.Equal(new TributoItemModel(1000m, 3.48m, 34.80m), item.Cbs);
+        Assert.Equal(new TributoItemModel(1000m, 2m, 35m), item.ImpostoSeletivo);
+        Assert.Equal(new TributoItemModel(100m, 0.15m, null, true, "UN"), item.ImpostoSeletivoEspecifico);
+    }
+
+    [Fact]
+    public void Single_phase_taxes_support_current_and_previous_xml_structures()
+    {
+        IReadOnlyList<ProdutoModel> itens = DanfeGenerator.LoadFromXml(s_sample).Produtos!;
+
+        Assert.Equal(new TributoItemModel(2500m, 0.05m, 1.25m), itens[1].IbsUf);
+        Assert.Equal(new TributoItemModel(500m, 0.045m, 22.50m, true, "L"), itens[1].Cbs);
+        Assert.Equal(new TributoItemModel(500m, 1.12m, 560m, true, "L"), itens[1].IcmsMonofasico);
+        Assert.Equal(["ICMS RETEN.", "IBS RETEN.", "CBS RETEN."], itens[1].TributosComplementares.Select(t => t.Nome));
+        Assert.Equal(new TributoItemModel(200m, 0.005m, 1m, true, "L"), itens[2].IbsMonofasico);
+        Assert.Equal(new TributoItemModel(200m, 0.035m, 7m, true, "L"), itens[2].Cbs);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Pdf_contains_reform_blocks_in_both_orientations(int orientacao)
+    {
+        string texto = Gerar(DanfeGenerator.LoadFromXml(s_sample), new DanfeOptions { TipoImpressaoOverride = orientacao });
+
+        Assert.Contains("TOTALDOIBS/CBS/IS", texto);
+        Assert.Contains("TOTALDOICMS/IPI", texto);
+        Assert.Contains("3-REGIMENORMAL", texto);
+        Assert.Contains("[cClassTrib200038]", texto);
+        Assert.Contains("LOTE2027-A", texto);
+        Assert.Contains("QRCODE", texto);
+        Assert.Contains("4.464,50", texto);
+        Assert.DoesNotContain("4.359,20", texto);
+        Assert.Contains("0,045/L", texto);
+        Assert.DoesNotContain("0,045%", texto);
+        Assert.Contains("3,48%", texto);
+        string versao = typeof(DanfeGenerator).Assembly.GetName().Version!.ToString(3);
+        Assert.Contains($"NFEDanfe{versao}-impressoem", texto);
+        Assert.Contains("NF-e4.00-DANFENT2026.010", texto);
+    }
+
+    [Fact]
+    public void Optional_rows_are_omitted_when_not_applicable()
+    {
+        string texto = Gerar(DanfeGenerator.LoadFromXml(IntegrationTestHelpers.FindSampleXml()), new DanfeOptions());
+
+        Assert.Contains("TOTALDOIBS/CBS/IS", texto);
+        Assert.DoesNotContain("MONOFÁSICO", texto);
+        Assert.DoesNotContain("ISSQN", texto);
+        Assert.DoesNotContain("QRCODE", texto);
+    }
+
+    [Fact]
+    public void Issqn_block_is_printed_when_present()
+    {
+        DanfeModel model = DanfeGenerator.LoadFromXml(s_sample);
+        model = model with { Impostos = model.Impostos! with { Issqn = new IssqnModel("998877", 321.09m, 321.09m, 16.05m) } };
+
+        string texto = Gerar(model, new DanfeOptions());
+
+        Assert.Contains("CÁLCULODOISSQN", texto);
+        Assert.Contains("998877", texto);
+        Assert.Contains("16,05", texto);
+    }
+
+    [Fact]
+    public void Previous_layout_remains_available()
+    {
+        string texto = Gerar(DanfeGenerator.LoadFromXml(s_sample), new DanfeOptions { Layout = DanfeLayout.Anterior });
+
+        Assert.Contains("CÁLCULODOIMPOSTO", texto);
+        Assert.DoesNotContain("TOTALDOIBS", texto);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void All_items_are_printed_when_paginated(int orientacao)
+    {
+        DanfeModel model = DanfeGenerator.LoadFromXml(s_sample);
+        model = model with
+        {
+            Produtos = [.. Enumerable.Range(1, 70).Select(i => model.Produtos![i % 3] with { Codigo = $"ITEM-{i:000}" })]
+        };
+
+        string texto = Gerar(model, new DanfeOptions { TipoImpressaoOverride = orientacao });
+
+        Assert.All(Enumerable.Range(1, 70), i => Assert.Contains($"ITEM-{i:000}]", texto));
+    }
+
+    [Fact]
+    public void Installments_beyond_capacity_are_reported()
+    {
+        DanfeModel model = DanfeGenerator.LoadFromXml(s_sample);
+        var duplicatas = Enumerable.Range(1, 25)
+            .Select(i => new DuplicataModel($"D{i:000}", new DateTime(2027, 3, 1), 10m)).ToList();
+        model = model with { Cobranca = new CobrancaModel(null, null, null, null, duplicatas) };
+
+        string texto = Gerar(model, new DanfeOptions { TipoImpressaoOverride = 2 });
+
+        Assert.Contains("D019", texto);
+        Assert.DoesNotContain("D020", texto);
+        Assert.Contains("+6", texto);
+        Assert.Contains("verXML", texto);
+    }
+
+    [Fact]
+    public void Paginator_moves_items_to_next_page_when_none_fits_on_first()
+    {
+        DanfePagePlan plano = DanfePaginator.Calculate([30, 30], 10, 100);
+
+        Assert.Equal([0, 2], plano.Slices.Select(s => s.ItemCount));
+    }
+
+    private static string Gerar(DanfeModel model, DanfeOptions options)
+    {
+        using var output = new MemoryStream();
+        DanfeGenerator.Generate(model, output, options);
+        using PdfDocument pdf = PdfDocument.Open(output.ToArray());
+        return string.Concat(pdf.GetPages().SelectMany(p => p.Text).Where(c => !char.IsWhiteSpace(c)));
+    }
+}

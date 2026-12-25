@@ -47,17 +47,32 @@ public sealed class DanfeLayoutBuilder
     internal byte[] Build(DanfeData data, DanfeOptions options)
     {
         var model = ConvertToModel(data);
-        return Build(model, options);
+        return Build(model, ComLayoutAnterior(options));
     }
 
     /// <summary>Compatibilidade com a classe DanfeData original.</summary>
     internal void Build(DanfeData data, DanfeOptions options, Stream outputStream)
     {
         var model = ConvertToModel(data);
-        Build(model, options, outputStream);
+        Build(model, ComLayoutAnterior(options), outputStream);
     }
 
-    private void RenderAll(DanfeEngine engine, DanfeModel model, DanfeOptions options)
+    // DanfeData não transporta IBS, CBS e IS; no leiaute novo esses campos sairiam zerados indevidamente.
+    private static DanfeOptions ComLayoutAnterior(DanfeOptions options) => options with { Layout = DanfeLayout.Anterior };
+
+    private static void RenderAll(DanfeEngine engine, DanfeModel model, DanfeOptions options)
+    {
+        if (options.Layout == DanfeLayout.ReformaTributaria)
+        {
+            bool landscape = ResolvePageMode(model, options) == DanfePageMode.Landscape;
+            new ReformaTributariaLayout(engine, model, options, landscape).Render();
+            return;
+        }
+
+        RenderLayoutAnterior(engine, model, options);
+    }
+
+    private static void RenderLayoutAnterior(DanfeEngine engine, DanfeModel model, DanfeOptions options)
     {
         var canhoto = new CanhotoBlock(model);
         var emitente = new EmitentBlock(model, options.LogoPath, options.LogoBytes, options.UseDefaultLogo, 1, 1);
@@ -278,23 +293,33 @@ public sealed class DanfeLayoutBuilder
             // Linha de Copyright / Impresso por
             if (options.EmitFooter)
             {
-                var footerTextFont = new XFont(DanfeFontResolver.FamilyName, 5.0, XFontStyleEx.Italic);
-                var formatRight = new XStringFormat { Alignment = XStringAlignment.Far, LineAlignment = XLineAlignment.Far };
-                string footerText = $"NFEDanfe  impresso em {DateTime.Now:dd/MM/yyyy HH:mm:ss} - layout NF-e {model.DadosDanfe.VersaoLayout}";
-                gfx.DrawString(footerText, footerTextFont, engine.Styles.TextBrush,
-                    new XRect(contentX, engine.MarginTopPt + engine.UsableHeight + 2.0, contentW, 10), formatRight);
+                DrawFooterText(gfx, engine, model, contentX, contentW);
             }
 
             // --- MARCA D'ÁGUA ---
-            bool isCancelada = options.CanceledOverride ?? model.DadosDanfe.IsCancelada;
-            if (isCancelada)
-            {
-                DrawWatermark(gfx, engine, "NOTA FISCAL CANCELADA");
-            }
-            else if (options.Ambiente == DanfeAmbiente.Homologacao || model.DadosDanfe.TipoAmbiente == 2)
-            {
-                DrawWatermark(gfx, engine, "SEM VALOR FISCAL");
-            }
+            DrawStatusWatermark(gfx, engine, model, options);
+        }
+    }
+
+    internal static void DrawFooterText(XGraphics gfx, DanfeEngine engine, DanfeModel model, double x, double width, string? footerText = null)
+    {
+        var footerTextFont = new XFont(DanfeFontResolver.FamilyName, 5.0, XFontStyleEx.Italic);
+        var formatRight = new XStringFormat { Alignment = XStringAlignment.Far, LineAlignment = XLineAlignment.Far };
+        footerText ??= $"NFEDanfe  impresso em {DateTime.Now:dd/MM/yyyy HH:mm:ss} - layout NF-e {model.DadosDanfe.VersaoLayout}";
+        gfx.DrawString(footerText, footerTextFont, engine.Styles.TextBrush,
+            new XRect(x, engine.MarginTopPt + engine.UsableHeight + 2.0, width, 10), formatRight);
+    }
+
+    internal static void DrawStatusWatermark(XGraphics gfx, DanfeEngine engine, DanfeModel model, DanfeOptions options)
+    {
+        bool isCancelada = options.CanceledOverride ?? model.DadosDanfe.IsCancelada;
+        if (isCancelada)
+        {
+            DrawWatermark(gfx, engine, "NOTA FISCAL CANCELADA");
+        }
+        else if (options.Ambiente == DanfeAmbiente.Homologacao || model.DadosDanfe.TipoAmbiente == 2)
+        {
+            DrawWatermark(gfx, engine, "SEM VALOR FISCAL");
         }
     }
 

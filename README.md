@@ -26,6 +26,7 @@ Para entender as motivações de arquitetura e licenciamento que levaram à subs
 
 - Compatível com .NET 8 e .NET 10 (multi-targeting).
 - Geração de DANFE em PDF 100% nativa, rápida e vetorial baseada em PDFsharp (livre de licenças comerciais restritivas).
+- DANFE da Reforma Tributária, com IBS, CBS e Imposto Seletivo (NT 2026.010 v1.10).
 - DANFE em modo retrato e paisagem.
 - Seleção automática pelo campo `tpImp` do XML NF-e.
 - Override manual de orientação via `DanfeOptions.TipoImpressaoOverride`.
@@ -142,6 +143,7 @@ Configurações opcionais para a geração do documento.
 
 | Propriedade | Tipo | Descrição | Valor Padrão |
 | --- | --- | --- | --- |
+| `Layout` | `DanfeLayout` | Modelo de impressão: `ReformaTributaria` (NT 2026.010) ou `Anterior`. | `DanfeLayout.ReformaTributaria` |
 | `LogoPath` | `string?` | Caminho de um logotipo personalizado (PNG ou JPEG). Se for inválido, usa o logotipo padrão. | `null` |
 | `LogoBytes` | `byte[]?` | Bytes de um logotipo personalizado (PNG ou JPEG). Se forem inválidos, usa o logotipo padrão. | `null` |
 | `UseDefaultLogo` | `bool` | Usa a `logo.png` incorporada quando nenhum logotipo personalizado válido estiver disponível. | `true` |
@@ -151,6 +153,46 @@ Configurações opcionais para a geração do documento.
 | `Font` | `DanfeFont` | Enum para escolher a fonte (`Arial`, `Inter`, `Roboto`, `IbmPlexSans`). As fontes alternativas selecionam automaticamente seus arquivos Regular e Bold. | `DanfeFont.Arial` |
 | `CustomFontName` | `string?` | Sobrescreve o enum para utilizar o nome de qualquer fonte do sistema ou registrada sob demanda. | `null` |
 | `CustomXmlEncoding` | `System.Text.Encoding?` | Força a leitura do XML com um Encoding específico (ex: `Encoding.UTF8`), ignorando o cabeçalho original. Apenas para métodos que recebem `Stream` ou path. | `null` |
+
+### Leiaute da Reforma Tributária (NT 2026.010 v1.10)
+
+O leiaute com IBS, CBS e IS é o padrão. Para continuar gerando o modelo antigo:
+
+```csharp
+DanfeOptions options = new() { Layout = DanfeLayout.Anterior };
+```
+
+Na CLI, use `--layout-anterior`.
+
+O **valor total da nota** usa `vNFTot` quando informado no XML. Os campos facultativos (FCP, DIFAL, monofásicos, ISSQN, QR Code) só aparecem quando se aplicam à nota.
+
+**Preço comercial.** A NT pede que valor unitário, valor total, frete, seguro, desconto e outras despesas sejam impressos com IBS, CBS e IS incluídos, mas o XML ainda não tem campos próprios para esses valores. A biblioteca não os estima: por padrão imprime `vUnCom`, `vProd`, `vFrete`, `vSeg`, `vDesc` e `vOutro`. Quem tem o preço praticado deve informá-lo no modelo:
+
+```csharp
+var model = DanfeGenerator.LoadFromXml("nota-procNFe.xml");
+
+var produtos = model.Produtos!
+    .Select(p =>
+    {
+        decimal precoFinal = ObterPrecoFinal(p.Codigo); // já com IBS, CBS e IS
+        return p with
+        {
+            ValorUnitario = precoFinal,
+            ValorTotal = Math.Round(precoFinal * p.Quantidade, 2)
+        };
+    })
+    .ToList();
+
+model = model with
+{
+    Produtos = produtos,
+    Impostos = model.Impostos! with { ValorProdutos = produtos.Sum(p => p.ValorTotal) }
+};
+
+DanfeGenerator.Generate(model, "danfe.pdf");
+```
+
+Há PDFs de exemplo em `samples/nt-2026-010`.
 
 ### Customização de Fonte e Recomendações
 

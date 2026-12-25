@@ -1,5 +1,23 @@
 # Histórico de alterações
 
+## [2.4.0](https://github.com/fabyo/NFEDanfe/compare/v2.3.6...v2.4.0) (2026-12-25)
+
+### Novidades
+
+- Novo leiaute do DANFE para a Reforma Tributária (NT 2026.010 v1.10), em retrato e paisagem, com totais e detalhamento por item de IBS, CBS e Imposto Seletivo, CRT do emitente, `cClassTrib`, `infAdProd` e QR Code.
+- Suporte a alíquota efetiva (`pAliqEfet`), monofasia Ad Rem e Ad Valorem, Imposto Seletivo específico e `vNFTot`.
+- Opção `DanfeOptions.Layout` e parâmetro `--layout-anterior` na CLI para manter o modelo antigo.
+
+### Mudanças de comportamento
+
+- O rodapé do novo leiaute informa a versão da biblioteca, a versão do XML da NF-e e a nota técnica do DANFE.
+- O novo leiaute passa a ser o padrão. PIS, COFINS, II, ICMS da UF do remetente e total de tributos não fazem parte do modelo da NT e deixam de ser impressos nele.
+
+### Correções
+
+- O nome fantasia longo não invade mais o quadro DANFE.
+- A grade de itens começa na página seguinte quando nenhum item cabe na primeira.
+
 ## [2.3.6](https://github.com/fabyo/NFEDanfe/compare/v2.3.5...v2.3.6) (2026-08-20)
 
 ### Correções e Melhorias

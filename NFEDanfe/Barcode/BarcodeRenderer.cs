@@ -62,7 +62,7 @@ internal static class BarcodeRenderer
         var barcode = QrEncoder.Encode(data, ErrorCorrectionLevel.M, Barcoder.Qr.Encoding.Auto);
         int totalModules = barcode.Bounds.X;
 
-        double moduleSize = Math.Floor(size / totalModules);
+        double moduleSize = size / totalModules;
         double offset = (size - moduleSize * totalModules) / 2;
 
         for (int c = 0; c < totalModules; c++)
