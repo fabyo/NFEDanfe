@@ -14,4 +14,8 @@ public record DanfeModel(
     IReadOnlyList<ProdutoModel>? Produtos = null,
     DadosAdicionaisModel? DadosAdicionais = null,
     LocalEntrega? LocalEntrega = null
-);
+)
+{
+    /// <summary>Local de retirada, quando diferente do endereço do emitente (grupo <c>retirada</c>).</summary>
+    public LocalEntrega? LocalRetirada { get; init; }
+}

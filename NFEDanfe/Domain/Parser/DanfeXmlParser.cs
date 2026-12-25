@@ -89,7 +89,12 @@ public static class DanfeXmlParser
         TransportadorModel? transportador = ParseTransportador(infNFe.Element(NfeNamespace + "transp"));
         IReadOnlyList<ProdutoModel> produtos = ParseProdutos(infNFe);
         DadosAdicionaisModel dadosAdicionais = ParseDadosAdicionais(infNFe);
-        LocalEntrega? localEntrega = ParseLocalEntrega(infNFe.Element(NfeNamespace + "entrega"), destinatario);
+        LocalEntrega? localEntrega = ParseLocal(
+            infNFe.Element(NfeNamespace + "entrega"),
+            destinatario.Documento, destinatario.RazaoSocial, destinatario.InscricaoEstadual, destinatario.Telefone);
+        LocalEntrega? localRetirada = ParseLocal(
+            infNFe.Element(NfeNamespace + "retirada"),
+            emitente.Cnpj, emitente.RazaoSocial, emitente.InscricaoEstadual, emitente.Telefone);
 
         return new DanfeModel(
             emitente,
@@ -101,7 +106,10 @@ public static class DanfeXmlParser
             transportador,
             produtos,
             dadosAdicionais,
-            localEntrega);
+            localEntrega)
+        {
+            LocalRetirada = localRetirada
+        };
     }
 
     private static XDocument LoadSecure(Stream xmlStream, DanfeOptions? options)
@@ -415,21 +423,26 @@ public static class DanfeXmlParser
             PedidosCompra: pedidosCompra);
     }
 
-    private static LocalEntrega? ParseLocalEntrega(XElement? entrega, Destinatario dest)
+    private static LocalEntrega? ParseLocal(XElement? local, string documento, string nome, string? ie, string? telefone)
     {
-        if (entrega == null)
+        if (local == null)
         {
             return null;
         }
 
-        string cnpjCpf = entrega.Element(NfeNamespace + "CNPJ")?.Value ?? entrega.Element(NfeNamespace + "CPF")?.Value ?? string.Empty;
+        string cnpjCpf = local.Element(NfeNamespace + "CNPJ")?.Value ?? local.Element(NfeNamespace + "CPF")?.Value ?? string.Empty;
+
+        // Nome, IE e telefone são opcionais no grupo. Só podem ser completados com os dados da parte se for o mesmo CNPJ/CPF.
+        bool mesmaParte = cnpjCpf.Length > 0 && cnpjCpf == documento;
 
         return new LocalEntrega(
-            RazaoSocial: dest.RazaoSocial,
+            RazaoSocial: Opcional("xNome") ?? (mesmaParte ? nome : null),
             Documento: cnpjCpf,
-            InscricaoEstadual: dest.InscricaoEstadual,
-            Endereco: ParseEndereco(entrega),
-            Telefone: dest.Telefone);
+            InscricaoEstadual: Opcional("IE") ?? (mesmaParte ? ie : null),
+            Endereco: ParseEndereco(local),
+            Telefone: Opcional("fone") ?? (mesmaParte ? telefone : null));
+
+        string? Opcional(string tag) => local.Element(NfeNamespace + tag)?.Value is { Length: > 0 } valor ? valor : null;
     }
 
     private static Endereco ParseEndereco(XElement el)

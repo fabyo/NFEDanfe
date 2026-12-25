@@ -173,6 +173,43 @@ public sealed class ReformaTributariaLayoutTests
         });
     }
 
+    [Theory]
+    [InlineData(1, DanfeLayout.ReformaTributaria)]
+    [InlineData(2, DanfeLayout.ReformaTributaria)]
+    [InlineData(1, DanfeLayout.Anterior)]
+    [InlineData(2, DanfeLayout.Anterior)]
+    public void Delivery_and_pickup_places_show_their_own_complete_data(int orientacao, DanfeLayout layout)
+    {
+        string xml = Path.Combine(Path.GetDirectoryName(IntegrationTestHelpers.FindSampleXml())!, "nota-entrega-retirada.xml");
+        using var output = new MemoryStream();
+        DanfeGenerator.Generate(
+            DanfeGenerator.LoadFromXml(xml), output, new DanfeOptions { TipoImpressaoOverride = orientacao, Layout = layout });
+        using PdfDocument pdf = PdfDocument.Open(output.ToArray());
+        string texto = string.Join(' ', pdf.GetPage(1).GetWords().Select(p => p.Text)).ToUpperInvariant();
+
+        Assert.All(
+            new[]
+            {
+                "LOCAL DE RETIRADA", "DEPOSITO EXEMPLO ARMAZENS GERAIS LTDA", "11.222.333/0001-81", "111222333444",
+                "RODOVIA EXEMPLO, KM 25 - GALPAO 3", "DISTRITO INDUSTRIAL", "07190-100", "GUARULHOS", "(11) 2345-6789",
+                "LOCAL DE ENTREGA", "FILIAL EXEMPLO COMERCIO E DISTRIBUICAO LTDA", "12.345.678/0001-95", "99887766",
+                "AVENIDA DAS FLORES EXEMPLO, 1230 - BLOCO B SALA 45", "JARDIM DAS INDUSTRIAS", "20040-002", "RIO DE JANEIRO", "(21) 98765-4321"
+            },
+            esperado => Assert.Contains(esperado, texto));
+    }
+
+    [Fact]
+    public void Delivery_place_of_another_company_does_not_inherit_recipient_data()
+    {
+        DanfeModel model = DanfeGenerator.LoadFromXml(s_sample);
+
+        Assert.NotEqual(model.Destinatario.Documento, model.LocalEntrega!.Documento);
+        Assert.Null(model.LocalEntrega.RazaoSocial);
+        Assert.Null(model.LocalEntrega.InscricaoEstadual);
+        Assert.Null(model.LocalEntrega.Telefone);
+        Assert.Null(model.LocalRetirada);
+    }
+
     private static string Gerar(DanfeModel model, DanfeOptions options)
     {
         using var output = new MemoryStream();

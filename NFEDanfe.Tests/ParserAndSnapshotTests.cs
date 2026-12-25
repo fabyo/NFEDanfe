@@ -494,8 +494,13 @@ public sealed class ParserAndSnapshotTests
         foreach (var xmlPath in xmlFiles)
         {
             // O modelo da NT 2026.010 usa quatro linhas por item; a nota com 10 itens ocupa duas páginas.
-            int expectedPages = layout == DanfeLayout.ReformaTributaria
-                && Path.GetFileName(xmlPath) == "exemplo-infAdFisco-infCpl-grandes.xml" ? 2 : 1;
+            // Os quadros de retirada e de entrega, juntos, também levam parte dos itens para a segunda página.
+            int expectedPages = Path.GetFileName(xmlPath) switch
+            {
+                "nota-entrega-retirada.xml" => 2,
+                "exemplo-infAdFisco-infCpl-grandes.xml" when layout == DanfeLayout.ReformaTributaria => 2,
+                _ => 1
+            };
             var optionsList = new[]
             {
                 new { Name = "Portrait_NoLogo", Orientation = 1, HasLogo = false },

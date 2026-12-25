@@ -159,9 +159,14 @@ internal sealed class ReformaTributariaLayout
     {
         var secoes = new List<Secao> { SecaoDestinatario() };
 
+        if (_model.LocalRetirada is { } retirada)
+        {
+            secoes.Add(SecaoLocal("INFORMAÇÕES DO LOCAL DE RETIRADA", retirada));
+        }
+
         if (_model.LocalEntrega is { } entrega)
         {
-            secoes.Add(SecaoLocalEntrega(entrega));
+            secoes.Add(SecaoLocal("INFORMAÇÕES DO LOCAL DE ENTREGA", entrega));
         }
 
         if (SecaoFatura() is { } fatura)
@@ -221,20 +226,50 @@ internal sealed class ReformaTributariaLayout
         ]);
     }
 
-    private static Secao SecaoLocalEntrega(LocalEntrega entrega) => new("INFORMAÇÕES DO LOCAL DE ENTREGA",
-    [
+    private Secao SecaoLocal(string titulo, LocalEntrega local)
+    {
+        Campo[] identificacao =
         [
-            new("NOME / RAZÃO SOCIAL", entrega.RazaoSocial ?? "", 6),
-            new("CNPJ / CPF", DocumentFormatter.CnpjCpf(entrega.Documento), 3),
-            new("INSCRIÇÃO ESTADUAL", entrega.InscricaoEstadual ?? "", 3)
-        ],
-        [
-            new("ENDEREÇO", DocumentFormatter.Address(entrega.Endereco), 5),
-            new("BAIRRO / DISTRITO", entrega.Endereco.Bairro, 3),
-            new("MUNICÍPIO", entrega.Endereco.Municipio, 3.3),
-            new("UF", entrega.Endereco.Uf, 0.7)
-        ]
-    ]);
+            new("NOME / RAZÃO SOCIAL", Maiusculas(local.RazaoSocial), 7),
+            new("CNPJ / CPF", DocumentFormatter.CnpjCpf(local.Documento), 2.5),
+            new("INSCRIÇÃO ESTADUAL", Maiusculas(local.InscricaoEstadual), 2.5)
+        ];
+        string endereco = Maiusculas(DocumentFormatter.Address(local.Endereco));
+        string bairro = Maiusculas(local.Endereco.Bairro);
+        string municipio = Maiusculas(local.Endereco.Municipio);
+        string uf = Maiusculas(local.Endereco.Uf);
+        string cep = DocumentFormatter.Cep(local.Endereco.Cep);
+        string telefone = DocumentFormatter.Phone(local.Telefone);
+
+        // Em paisagem a largura comporta o endereço em uma linha, o que preserva espaço para os itens.
+        return _landscape
+            ? new Secao(titulo,
+            [
+                identificacao,
+                [
+                    new("ENDEREÇO", endereco, 4.6),
+                    new("BAIRRO / DISTRITO", bairro, 2.3),
+                    new("MUNICÍPIO", municipio, 2.2),
+                    new("UF", uf, 0.5),
+                    new("CEP", cep, 1),
+                    new("FONE / FAX", telefone, 1.4)
+                ]
+            ])
+            : new Secao(titulo,
+            [
+                identificacao,
+                [
+                    new("ENDEREÇO", endereco, 7),
+                    new("BAIRRO / DISTRITO", bairro, 3.5),
+                    new("CEP", cep, 1.5)
+                ],
+                [
+                    new("MUNICÍPIO", municipio, 8.3),
+                    new("UF", uf, 0.7),
+                    new("FONE / FAX", telefone, 3)
+                ]
+            ]);
+    }
 
     private Secao? SecaoFatura()
     {

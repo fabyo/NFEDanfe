@@ -94,7 +94,13 @@ public sealed class DanfeLayoutBuilder
         double row4H = isLandscape ? 18.0 : fieldH;
         var valueFontOverride = isLandscape ? new XFont(DanfeFontResolver.FamilyName, 7.0, XFontStyleEx.Regular) : null;
         double destinatarioH = 12.0 + (isLandscape ? 18.0 : fieldH) * 3.0;
-        double localEntregaH = model.LocalEntrega != null ? 12.0 + fieldH * 2.0 : 0;
+        double localFieldH = isLandscape ? 18.0 : fieldH;
+        (string Titulo, LocalEntrega Local)[] locais =
+        [
+            .. model.LocalRetirada is { } retirada ? [("INFORMAÇÕES DO LOCAL DE RETIRADA", retirada)] : Array.Empty<(string, LocalEntrega)>(),
+            .. model.LocalEntrega is { } entrega ? [("INFORMAÇÕES DO LOCAL DE ENTREGA", entrega)] : Array.Empty<(string, LocalEntrega)>()
+        ];
+        double locaisH = locais.Length * (6.0 + 12.0 + localFieldH * 3.0);
         double faturaH = invoiceBlock.ShouldRender ? 12.0 + 28.0 : 0;
         double impostosH = 12.0 + (isLandscape ? 18.0 : fieldH) * 2.0;
         double transporteH = 12.0 + (isLandscape ? 18.0 : fieldH) * 3.0;
@@ -111,7 +117,7 @@ public sealed class DanfeLayoutBuilder
         double descColumnWidth = outerContentW - totalConstantWidth;
 
         // Cálculo das Zonas Fixas (Page 1 vs Continuação) - usando espaçamento padrão de 6.0 pt acima dos itens
-        double fixedUpperPage1 = canhotoH + emitenteH + row3H + row4H + 6.0 + destinatarioH + (model.LocalEntrega != null ? 6.0 + localEntregaH : 0) + (invoiceBlock.ShouldRender ? 6.0 + faturaH : 0) + 6.0 + impostosH + 6.0 + transporteH + 6.0 + titleBarH;
+        double fixedUpperPage1 = canhotoH + emitenteH + row3H + row4H + 6.0 + destinatarioH + locaisH + (invoiceBlock.ShouldRender ? 6.0 + faturaH : 0) + 6.0 + impostosH + 6.0 + transporteH + 6.0 + titleBarH;
         double fixedUpperContinuation = emitenteH + row3H + row4H + 6.0 + titleBarH;
 
         double availableHeightPage1 = engine.UsableHeight - fixedUpperPage1 - footerH - 11.0;
@@ -218,11 +224,11 @@ public sealed class DanfeLayoutBuilder
                 currentY += 6.0;
                 currentY += recipientBlock.Draw(gfx, engine.Styles, contentX, currentY, contentW, isLandscape);
 
-                // 6. Local de Entrega (se aplicável)
-                if (model.LocalEntrega != null)
+                // 6. Locais de retirada e de entrega (se informados)
+                foreach ((string titulo, LocalEntrega local) in locais)
                 {
                     currentY += 6.0;
-                    currentY += DrawLocalEntrega(gfx, engine.Styles, contentX, currentY, contentW, model.LocalEntrega);
+                    currentY += DrawLocal(gfx, engine.Styles, contentX, currentY, contentW, localFieldH, valueFontOverride, titulo, local);
                 }
 
                 // 7. Cobrança / Fatura
@@ -331,39 +337,41 @@ public sealed class DanfeLayoutBuilder
             : DanfePageMode.Portrait;
     }
 
-    private static double DrawLocalEntrega(XGraphics gfx, DanfeStyleCatalog styles, double x, double y, double width, LocalEntrega entrega)
+    private static double DrawLocal(XGraphics gfx, DanfeStyleCatalog styles, double x, double y, double width, double fieldH, XFont? valueFont, string titulo, LocalEntrega local)
     {
         double titleH = 12.0;
-        double fieldH = DanfeField.DefaultHeight(styles);
-        double height = titleH + fieldH * 2.0;
+        double height = titleH + fieldH * 3.0;
 
         var grayBrush = new XSolidBrush(XColor.FromArgb(240, 240, 240));
         gfx.DrawRectangle(styles.BorderPen, grayBrush, x, y, width, titleH);
 
         var titleFormat = new XStringFormat { Alignment = XStringAlignment.Near, LineAlignment = XLineAlignment.Center };
         var titleFont = new XFont(DanfeFontResolver.FamilyName, 6.0, XFontStyleEx.Bold);
-        gfx.DrawString("INFORMAÇÕES DO LOCAL DE ENTREGA", titleFont, styles.TextBrush,
+        gfx.DrawString(titulo, titleFont, styles.TextBrush,
             new XRect(x + 4, y, width - 8, titleH), titleFormat);
         y += titleH;
 
-        new DanfeField("NOME / RAZÃO SOCIAL", entrega.RazaoSocial ?? "", 50)
-            .Draw(gfx, styles, x, y, width * 0.5, fieldH);
-        new DanfeField("CNPJ / CPF", DocumentFormatter.CnpjCpf(entrega.Documento), 25)
-            .Draw(gfx, styles, x + width * 0.5, y, width * 0.25, fieldH);
-        new DanfeField("INSCRIÇÃO ESTADUAL", entrega.InscricaoEstadual ?? "", 25)
-            .Draw(gfx, styles, x + width * 0.75, y, width * 0.25, fieldH);
+        Campo("NOME / RAZÃO SOCIAL", local.RazaoSocial ?? "", 0, 0.5);
+        Campo("CNPJ / CPF", DocumentFormatter.CnpjCpf(local.Documento), 0.5, 0.25);
+        Campo("INSCRIÇÃO ESTADUAL", local.InscricaoEstadual ?? "", 0.75, 0.25);
 
         y += fieldH;
 
-        string end = DocumentFormatter.Address(entrega.Endereco);
-        new DanfeField("ENDEREÇO", end, 66.67)
-            .Draw(gfx, styles, x, y, width * 0.6667, fieldH);
-        new DanfeField("MUNICÍPIO", entrega.Endereco.Municipio, 25.0)
-            .Draw(gfx, styles, x + width * 0.6667, y, width * 0.25, fieldH);
-        new DanfeField("UF", entrega.Endereco.Uf, 8.33)
-            .Draw(gfx, styles, x + width * 0.9167, y, width * 0.0833, fieldH);
+        Campo("ENDEREÇO", DocumentFormatter.Address(local.Endereco), 0, 0.58);
+        Campo("BAIRRO / DISTRITO", local.Endereco.Bairro, 0.58, 0.29);
+        Campo("CEP", DocumentFormatter.Cep(local.Endereco.Cep), 0.87, 0.13);
+
+        y += fieldH;
+
+        Campo("MUNICÍPIO", local.Endereco.Municipio, 0, 0.69);
+        Campo("UF", local.Endereco.Uf, 0.69, 0.06);
+        Campo("FONE / FAX", DocumentFormatter.Phone(local.Telefone), 0.75, 0.25);
 
         return height;
+
+        void Campo(string label, string valor, double inicio, double largura) =>
+            new DanfeField(label, valor.ToUpper(DocumentFormatter.Brazil), largura * 100)
+                .Draw(gfx, styles, x + width * inicio, y, width * largura, fieldH, valueFontOverride: valueFont);
     }
 
     private static void DrawWatermark(XGraphics gfx, DanfeEngine engine, string text)
