@@ -48,6 +48,14 @@ function Assert-Package {
         if ($nuspec.package.metadata.version -ne $Version) {
             throw "Versão inválida em ${PackageId}: $($nuspec.package.metadata.version)"
         }
+
+        # Barra dupla ou regra ausente faz o NuGet compilar a fonte no projeto consumidor (CS2015).
+        $contentRules = @($nuspec.package.metadata.contentFiles.files | Where-Object buildAction -eq 'None' | ForEach-Object include)
+        foreach ($entry in $entries | Where-Object { $_ -like 'contentFiles/*' }) {
+            if ($entry.Contains('//') -or $contentRules -notcontains $entry.Substring('contentFiles/'.Length)) {
+                throw "O pacote $PackageId não declara buildAction=None para '$entry'."
+            }
+        }
     }
     finally {
         $archive.Dispose()

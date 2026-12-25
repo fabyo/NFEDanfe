@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## [2.4.1](https://github.com/fabyo/NFEDanfe/compare/v2.4.0...v2.4.1) (2026-12-25)
+
+### Correções
+
+- O nome fantasia longo do emitente é exibido por completo: a fonte é reduzida e, se necessário, o texto quebra em linhas, sem reticências.
+- Projetos que instalam o pacote pelo NuGet voltam a compilar: as fontes `.ttf` eram tratadas como código-fonte (erro `CS2015`).
+- `System.Security.Cryptography.Pkcs` atualizado para 8.0.2, que corrige duas vulnerabilidades conhecidas (GHSA-846f-f764-76mx e GHSA-2fmv-rv2c-59x7).
+
 ## [2.4.0](https://github.com/fabyo/NFEDanfe/compare/v2.3.6...v2.4.0) (2026-12-25)
 
 ### Novidades

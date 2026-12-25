@@ -145,6 +145,34 @@ public sealed class ReformaTributariaLayoutTests
         Assert.Equal([0, 2], plano.Slices.Select(s => s.ItemCount));
     }
 
+    [Theory]
+    [InlineData(1, DanfeLayout.ReformaTributaria)]
+    [InlineData(2, DanfeLayout.ReformaTributaria)]
+    [InlineData(1, DanfeLayout.Anterior)]
+    [InlineData(2, DanfeLayout.Anterior)]
+    public void Long_trade_name_is_complete_and_stays_inside_emitter_box(int orientacao, DanfeLayout layout)
+    {
+        // 60 caracteres, o limite de xFant no leiaute da NF-e.
+        const string nome = "COMERCIALZZ DISTRIBUIDORAZZ MATERIAISZZ HIDRAULICOSZZ GWMZZX";
+        Assert.Equal(60, nome.Length);
+        DanfeModel model = DanfeGenerator.LoadFromXml(s_sample);
+        model = model with { Emitente = model.Emitente with { NomeFantasia = nome } };
+        var options = new DanfeOptions { TipoImpressaoOverride = orientacao, Layout = layout };
+
+        using var output = new MemoryStream();
+        DanfeGenerator.Generate(model, output, options);
+        using PdfDocument pdf = PdfDocument.Open(output.ToArray());
+        var pagina = pdf.GetPage(1);
+        var palavras = pagina.GetWords().ToList();
+        double inicioQuadroDanfe = palavras.First(p => p.Text == "Documento").BoundingBox.Left;
+
+        Assert.All(nome.Split(' '), parte =>
+        {
+            var palavra = Assert.Single(palavras, p => p.Text == parte);
+            Assert.True(palavra.BoundingBox.Right < inicioQuadroDanfe, $"{parte} invadiu o quadro DANFE");
+        });
+    }
+
     private static string Gerar(DanfeModel model, DanfeOptions options)
     {
         using var output = new MemoryStream();

@@ -78,7 +78,8 @@ public sealed class DanfeField
         gfx.DrawString(truncatedValue, valFont, styles.TextBrush, valueRect, valueFormat);
     }
 
-    private static XFont FitValueFont(
+    /// <summary>Reduz a fonte gradualmente até o texto caber na largura ou atingir o tamanho mínimo.</summary>
+    internal static XFont FitValueFont(
         XGraphics gfx,
         string text,
         XFont font,
