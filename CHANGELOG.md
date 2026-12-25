@@ -1,5 +1,11 @@
 # Histórico de alterações
 
+## [2.4.1](https://github.com/fabyo/NFEDanfe/compare/v2.4.0...v2.4.1) (2026-12-25)
+
+### Correções
+
+- O nome fantasia longo do emitente é exibido por completo: a fonte é reduzida e, se necessário, o texto quebra em linhas, sem reticências.
+
 ## [2.4.0](https://github.com/fabyo/NFEDanfe/compare/v2.3.6...v2.4.0) (2026-12-25)
 
 ### Novidades

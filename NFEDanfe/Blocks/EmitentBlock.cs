@@ -91,10 +91,26 @@ internal sealed class EmitentBlock
         if (!string.IsNullOrEmpty(_model.Emitente.NomeFantasia) &&
             !_model.Emitente.NomeFantasia.Equals(_model.Emitente.RazaoSocial, StringComparison.OrdinalIgnoreCase))
         {
-            var fantFont = new XFont(DanfeFontResolver.FamilyName, isLandscape ? 6.0 : 8.0, XFontStyleEx.Italic);
-            gfx.DrawString(DanfeField.TruncateText(gfx, _model.Emitente.NomeFantasia.ToUpper(), fantFont, emitenteContentW), fantFont, styles.TextBrush,
-                new XRect(emitenteContentX, emitY, emitenteContentW, isLandscape ? 7.0 : 10.0), formatEmit);
-            emitY += isLandscape ? 7.0 : 10.0;
+            // Reduz a fonte até o mínimo legível; se ainda não couber, quebra em linhas para exibir o nome completo.
+            string nomeFantasia = _model.Emitente.NomeFantasia.ToUpper();
+            double fantH = isLandscape ? 7.0 : 10.0;
+            var fantFont = DanfeField.FitValueFont(
+                gfx,
+                nomeFantasia,
+                new XFont(DanfeFontResolver.FamilyName, isLandscape ? 6.0 : 8.0, XFontStyleEx.Italic),
+                emitenteContentW,
+                isLandscape ? 5.0 : 6.0);
+            var fantRect = new XRect(emitenteContentX, emitY, emitenteContentW, fantH);
+
+            if (gfx.MeasureString(nomeFantasia, fantFont).Width <= emitenteContentW)
+            {
+                gfx.DrawString(nomeFantasia, fantFont, styles.TextBrush, fantRect, formatEmit);
+                emitY += fantH;
+            }
+            else
+            {
+                emitY += DrawWrappedString(gfx, nomeFantasia, fantFont, styles.TextBrush, fantRect, fantFont.Size + 0.8) + 1.0;
+            }
         }
 
         // Endereço e Detalhes
